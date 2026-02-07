@@ -1,0 +1,37 @@
+from telegram import Update
+from telegram.ext import ApplicationBuilder, MessageHandler, filters, ContextTypes
+from flask import Flask, send_from_directory
+import os
+import threading
+
+BOT_TOKEN = os.getenv("8431499787:AAFX4FX8fHDh8lZTzxys5TxOjxFzF19gSKI")  # token Render'dan olinadi
+
+flask_app = Flask(__name__)
+UPLOAD_FOLDER = "uploads"
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+
+@flask_app.route("/uploads/<path:filename>")
+def file_link(filename):
+    return send_from_directory(UPLOAD_FOLDER, filename)
+
+async def handle_file(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    document = update.message.document
+    tg_file = await document.get_file()
+    file_path = os.path.join(UPLOAD_FOLDER, document.file_name)
+    await tg_file.download_to_drive(file_path)
+
+    domain = os.getenv("RENDER_EXTERNAL_URL", "http://127.0.0.1:5000")
+    file_url = f"{domain}/uploads/{document.file_name}"
+
+    await update.message.reply_text(f"✅ Fayl yuklandi!\n🔗 Silka: {file_url}")
+
+application = ApplicationBuilder().token(BOT_TOKEN).build()
+application.add_handler(MessageHandler(filters.Document.ALL, handle_file))
+
+def run_flask():
+    flask_app.run(host="0.0.0.0", port=5000)
+
+if __name__ == "__main__":
+    print("🚀 Bot Render serverida ishga tushmoqda...")
+    threading.Thread(target=run_flask, daemon=True).start()
+    application.run_polling()
